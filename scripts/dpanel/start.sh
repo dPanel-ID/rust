@@ -12,6 +12,19 @@ print("postgres://%s:%s@%s:%s/%s" % (q("DB_USERNAME"), q("DB_PASSWORD"), os.envi
     export DATABASE_URL
 fi
 
+# Keep one APP_KEY per server when none is set: generated once on the server, never typed or shown.
+if [ -z "${APP_KEY:-}" ]; then
+    key_file="${XDG_CONFIG_HOME:-$HOME/.config}/laravel-rust/app_key"
+    if [ ! -s "$key_file" ]; then
+        mkdir -p "$(dirname "$key_file")"
+        (umask 077 && ./target/release/laravel-rust-skeleton key:generate --show 2>/dev/null | grep -o 'base64:[A-Za-z0-9+/=]*' > "$key_file") ||
+            (umask 077 && printf 'base64:%s\n' "$(openssl rand -base64 32)" > "$key_file")
+        [ -s "$key_file" ] || (umask 077 && printf 'base64:%s\n' "$(openssl rand -base64 32)" > "$key_file")
+    fi
+    APP_KEY="$(cat "$key_file")"
+    export APP_KEY
+fi
+
 export SERVER_HOST="${SERVER_HOST:-0.0.0.0}"
 export SERVER_PORT="${PORT:-${SERVER_PORT:-8000}}"
 
